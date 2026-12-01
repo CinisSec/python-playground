@@ -52,6 +52,8 @@ class Search(ModalScreen):
             needle = needle.lower()
             for r, row in enumerate(self.rows):
                 for c, cell in enumerate(row):
+                    if c == 4:
+                        continue
                     if needle in str(cell).lower():
                         self.matches.append((r, c))
                         # Truncate long values for the preview
