@@ -23,24 +23,76 @@ class Edit(ModalScreen):
         self.query_one("#i").focus()
         
 class Search(ModalScreen):
-    def compose(self):
-        yield Input(placeholder="", id="s")
-    def on_input_submitted(self, e):
-        self.dismiss(e.value)        
-    def on_mount(self):
-        self.query_one("#s").focus()
+        """Live-filter search: type to filter, Enter to jump, Esc to cancel."""
+        
+        def __init__(self, rows, headers):
+            super().__init__()
+            self.rows = rows
+            self.headers = headers
+            self.matches = []  # list of (row_idx, col_idx)
+        
+        def compose(self):
+            yield Vertical(
+                Input(placeholder="Type to filter…  (Enter = jump, Esc = cancel)", id="s"),
+                DataTable(id="results"),
+            )
+        
+        def on_mount(self):
+            t = self.query_one("#results", DataTable)
+            t.cursor_type = "row"
+            t.add_columns("Row", "Column", "Value")
+            self.query_one("#s").focus()
+        
+        def _refresh(self, needle: str):
+            t = self.query_one("#results", DataTable)
+            t.clear()
+            self.matches = []
+            if not needle:
+                return
+            needle = needle.lower()
+            for r, row in enumerate(self.rows):
+                for c, cell in enumerate(row):
+                    if needle in str(cell).lower():
+                        self.matches.append((r, c))
+                        # Truncate long values for the preview
+                        preview = str(cell)
+                        if len(preview) > 60:
+                            preview = preview[:57] + "…"
+                        t.add_row(str(r + 1), self.headers[c], preview,
+                                  key=f"{r}:{c}")
+        
+        def on_input_changed(self, e):
+            self._refresh(e.value)
+        
+        def on_input_submitted(self, e):
+            t = self.query_one("#results", DataTable)
+            if t.row_count == 0:
+                return
+            r, _ = t.cursor_coordinate
+            if 0 <= r < len(self.matches):
+                self.dismiss(self.matches[r])  # (row_idx, col_idx)
+        
+        def on_data_table_row_selected(self, e):
+            # Enter while focused on the results table
+            r = e.cursor_row
+            if 0 <= r < len(self.matches):
+                self.dismiss(self.matches[r])
+        
+        def key_escape(self):
+            self.dismiss(None)
 
 # App #
-class App_(App):
+class Bookmanager(App):
     BINDINGS = [
         ("ctrl+q","quit","Quit"),
         ("e", "edit", "Edit"),
-        ("c","clean_cell","Clean Cell"),
+        ("d","empty_cell","Empty Cell"),
         ("/","search","Search"),
-        (".", "set_status('🌕')", "🌕 Finished"),
-        ("<", "set_status('💀')", "💀 Dropped"),
-        (",", "set_status('⛔')", "⛔ Blocked"),
-        (">", "set_status('🌓')", "🌓 In progress"),
+        ("f", "set_status('🌕')", "🌕 Finished"),
+        ("d", "set_status('💀')", "💀 Dropped"),
+        ("b", "set_status('⛔')", "⛔ Blocked"),
+        ("o", "set_status('🌓')", "🌓 Ongoing"),
+        ("p", "set_status('⏸️')", "⏸️ Paused"),
     ]
 
     def compose(self):
@@ -83,26 +135,16 @@ class App_(App):
 # Actions #
     def action_search(self):
         t = self.query_one(DataTable)
-        def done(v):
-            if not v:
+        
+        def done(result):
+            if not result:
                 return
-            needle = v.lower()
-            start_r, start_c = t.cursor_coordinate
-            n = len(self.rows)
-            m = len(self.headers)
-            if n == 0 or m == 0:
-                return
-            # start from the cell after the cursor, wrapping around
-            start = start_r * m + start_c + 1
-            for k in range(n * m):
-                idx = (start + k) % (n * m)
-                r, c = divmod(idx, m)
-                if needle in self.rows[r][c].lower():
-                    t.move_cursor(row=r, column=c)
-                    return
-        self.push_screen(Search(), done)
-    
-    def action_clean_cell(self):
+            r, c = result
+            t.move_cursor(row=r, column=c)
+        
+        self.push_screen(Search(self.rows, self.headers), done)
+        
+    def action_empty_cell(self):
         t = self.query_one(DataTable)
         r, c = t.cursor_coordinate
         if r < 0 or c < 0:
@@ -125,4 +167,4 @@ class App_(App):
         self.exit()
 
 
-App_().run()
+Bookmanager().run()
