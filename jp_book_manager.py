@@ -7,7 +7,7 @@ from textual.screen import ModalScreen
 
 CSV = Path("本・漫画-Table 1.csv")
 
-# Screens #
+# %% Screens
 class Edit(ModalScreen):
     def __init__(self, value):
         super().__init__()
@@ -24,6 +24,7 @@ class Edit(ModalScreen):
         
 class Search(ModalScreen):
         """Live-filter search: type to filter, Enter to jump, Esc to cancel."""
+        SKIP_HEADERS = {"series"}
         
         def __init__(self, rows, headers):
             super().__init__()
@@ -52,7 +53,7 @@ class Search(ModalScreen):
             needle = needle.lower()
             for r, row in enumerate(self.rows):
                 for c, cell in enumerate(row):
-                    if c == 4:
+                    if self.headers[c].lower() in self.SKIP_HEADERS:
                         continue
                     if needle in str(cell).lower():
                         self.matches.append((r, c))
@@ -83,7 +84,7 @@ class Search(ModalScreen):
         def key_escape(self):
             self.dismiss(None)
 
-# App #
+# %% App
 class Bookmanager(App):
     BINDINGS = [
         ("ctrl+q","quit","Quit"),
@@ -91,7 +92,7 @@ class Bookmanager(App):
         ("d","empty_cell","Empty Cell"),
         ("/","search","Search"),
         ("f", "set_status('🌕')", "🌕 Finished"),
-        ("d", "set_status('💀')", "💀 Dropped"),
+        ("a", "set_status('💀')", "💀 Abandoned"),
         ("b", "set_status('⛔')", "⛔ Blocked"),
         ("o", "set_status('🌓')", "🌓 Ongoing"),
         ("p", "set_status('⏸️')", "⏸️ Paused"),
@@ -134,7 +135,7 @@ class Bookmanager(App):
         
         self.push_screen(Edit(self.rows[r][c]), done)
 
-# Actions #
+# %% App Actions
     def action_search(self):
         t = self.query_one(DataTable)
         
