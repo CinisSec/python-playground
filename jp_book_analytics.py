@@ -1,4 +1,3 @@
-# analytics.py
 import csv
 import re
 from collections import Counter
