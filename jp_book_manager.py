@@ -1,3 +1,6 @@
+# ===============
+# Imports
+# ===============
 import csv
 from pathlib import Path
 from textual.app import App, ComposeResult
@@ -5,9 +8,14 @@ from textual.containers import Vertical
 from textual.widgets import DataTable, Footer, Header, Input
 from textual.screen import ModalScreen
 
+# ===============
+# %% Input
+# ===============
 CSV = Path("本・漫画-Table 1.csv")
 
+# ===============
 # %% Screens
+# ===============
 class Edit(ModalScreen):
     def __init__(self, value):
         super().__init__()
@@ -84,7 +92,9 @@ class Search(ModalScreen):
         def key_escape(self):
             self.dismiss(None)
 
+# ===============
 # %% App
+# ===============
 class Bookmanager(App):
     BINDINGS = [
         ("ctrl+q","quit","Quit"),
@@ -98,11 +108,13 @@ class Bookmanager(App):
         ("p", "set_status('⏸️')", "⏸️ Paused"),
     ]
 
+    # Setup main window
     def compose(self):
         yield Header()
         yield DataTable()
         yield Footer()
 
+    # Imports data from CSV
     def on_mount(self):
         with open(CSV, encoding="utf-8") as f:
             r = csv.reader(f, delimiter=";")
@@ -114,12 +126,16 @@ class Bookmanager(App):
             t.add_row(*x, key=str(i))
         t.focus()
     
+    # Saves data to CSV
     def _save(self):
         with open(CSV, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f, delimiter=";")
             w.writerow(self.headers)
             w.writerows(self.rows)
 
+# ===============
+# %% App Actions
+# ===============
     def action_edit(self):
         t = self.query_one(DataTable)
         r, c = t.cursor_coordinate
@@ -134,8 +150,7 @@ class Bookmanager(App):
             self._save()
         
         self.push_screen(Edit(self.rows[r][c]), done)
-
-# %% App Actions
+        
     def action_search(self):
         t = self.query_one(DataTable)
         
