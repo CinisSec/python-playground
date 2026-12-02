@@ -30,67 +30,70 @@ class Edit(ModalScreen):
     def on_mount(self):
         self.query_one("#i").focus()
         
+    def key_escape(self):
+        self.dismiss(None)
+        
 class Search(ModalScreen):
-        """Live-filter search: type to filter, Enter to jump, Esc to cancel."""
-        SKIP_HEADERS = {"series"}
+    """Live-filter search: type to filter, Enter to jump, Esc to cancel."""
+    SKIP_HEADERS = {"series"}
+    
+    def __init__(self, rows, headers):
+        super().__init__()
+        self.rows = rows
+        self.headers = headers
+        self.matches = []  # list of (row_idx, col_idx)
+    
+    def compose(self):
+        yield Vertical(
+            Input(placeholder="Type to filter…  (Enter = jump, Esc = cancel)", id="s"),
+            DataTable(id="results"),
+        )
+    
+    def on_mount(self):
+        t = self.query_one("#results", DataTable)
+        t.cursor_type = "row"
+        t.add_columns("Row", "Column", "Value")
+        self.query_one("#s").focus()
         
-        def __init__(self, rows, headers):
-            super().__init__()
-            self.rows = rows
-            self.headers = headers
-            self.matches = []  # list of (row_idx, col_idx)
+    def _refresh(self, needle: str):
+        t = self.query_one("#results", DataTable)
+        t.clear()
+        self.matches = []
+        if not needle:
+            return
+        needle = needle.lower()
+        for r, row in enumerate(self.rows):
+            for c, cell in enumerate(row):
+                if self.headers[c].lower() in self.SKIP_HEADERS:
+                    continue
+                if needle in str(cell).lower():
+                    self.matches.append((r, c))
+                    # Truncate long values for the preview
+                    preview = str(cell)
+                    if len(preview) > 60:
+                        preview = preview[:57] + "…"
+                    t.add_row(str(r + 1), self.headers[c], preview,
+                              key=f"{r}:{c}")
         
-        def compose(self):
-            yield Vertical(
-                Input(placeholder="Type to filter…  (Enter = jump, Esc = cancel)", id="s"),
-                DataTable(id="results"),
-            )
+    def on_input_changed(self, e):
+        self._refresh(e.value)
         
-        def on_mount(self):
-            t = self.query_one("#results", DataTable)
-            t.cursor_type = "row"
-            t.add_columns("Row", "Column", "Value")
-            self.query_one("#s").focus()
+    def on_input_submitted(self, e):
+        t = self.query_one("#results", DataTable)
+        if t.row_count == 0:
+            return
+        r, _ = t.cursor_coordinate
+        if 0 <= r < len(self.matches):
+            self.dismiss(self.matches[r])  # (row_idx, col_idx)
+    
+    def on_data_table_row_selected(self, e):
+        # Enter while focused on the results table
+        r = e.cursor_row
+        if 0 <= r < len(self.matches):
+            self.dismiss(self.matches[r])
         
-        def _refresh(self, needle: str):
-            t = self.query_one("#results", DataTable)
-            t.clear()
-            self.matches = []
-            if not needle:
-                return
-            needle = needle.lower()
-            for r, row in enumerate(self.rows):
-                for c, cell in enumerate(row):
-                    if self.headers[c].lower() in self.SKIP_HEADERS:
-                        continue
-                    if needle in str(cell).lower():
-                        self.matches.append((r, c))
-                        # Truncate long values for the preview
-                        preview = str(cell)
-                        if len(preview) > 60:
-                            preview = preview[:57] + "…"
-                        t.add_row(str(r + 1), self.headers[c], preview,
-                                  key=f"{r}:{c}")
-        
-        def on_input_changed(self, e):
-            self._refresh(e.value)
-        
-        def on_input_submitted(self, e):
-            t = self.query_one("#results", DataTable)
-            if t.row_count == 0:
-                return
-            r, _ = t.cursor_coordinate
-            if 0 <= r < len(self.matches):
-                self.dismiss(self.matches[r])  # (row_idx, col_idx)
-        
-        def on_data_table_row_selected(self, e):
-            # Enter while focused on the results table
-            r = e.cursor_row
-            if 0 <= r < len(self.matches):
-                self.dismiss(self.matches[r])
-        
-        def key_escape(self):
-            self.dismiss(None)
+    def key_escape(self):
+        self.dismiss(None)
 
 # ===============
 # %% App
@@ -206,7 +209,7 @@ class Bookmanager(App):
         r, _ = t.cursor_coordinate
         if r < 0:
             return
-        col = 1
+        col = self.headers.index("Status")
         self.rows[r][col] = emoji
         t.update_cell_at((r, col), emoji)
         self._save()
