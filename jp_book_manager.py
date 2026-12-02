@@ -7,6 +7,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Vertical
 from textual.widgets import DataTable, Footer, Header, Input
 from textual.screen import ModalScreen
+from prompt_toolkit.shortcuts import PromptSession
 
 # ===============
 # %% Input
@@ -155,20 +156,23 @@ class Bookmanager(App):
 # ===============
 # %% App Actions
 # ===============
-    def action_edit(self):
+    async def action_edit(self):
         t = self.query_one(DataTable)
         r, c = t.cursor_coordinate
         if r < 0 or c < 0:
             return
+        current_value = self.rows[r][c]
 
-        def done(v):
-            if v is None:
+        with self.suspend():
+            try:
+                session = PromptSession()
+                new_value = await session.prompt_async("Edit: ", default=current_value)
+            except (EOFError, KeyboardInterrupt):
                 return
-            self.rows[r][c] = v
-            t.update_cell_at((r, c), v)
-            self._save()
-        
-        self.push_screen(Edit(self.rows[r][c]), done)
+                        
+        self.rows[r][c] = new_value
+        t.update_cell_at((r, c), new_value)
+        self._save()
         
     def action_search(self):
         t = self.query_one(DataTable)
