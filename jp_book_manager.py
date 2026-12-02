@@ -106,6 +106,8 @@ class Bookmanager(App):
         ("b", "set_status('⛔')", "⛔ Blocked"),
         ("o", "set_status('🌓')", "🌓 Ongoing"),
         ("p", "set_status('⏸️')", "⏸️ Paused"),
+        ("I", "insert_above", "Insert Above"),
+        ("i", "insert_below", "Insert Below"),
     ]
 
     # Setup main window
@@ -132,6 +134,16 @@ class Bookmanager(App):
             w = csv.writer(f, delimiter=";")
             w.writerow(self.headers)
             w.writerows(self.rows)
+            
+    def _rebuild_table(self, focus_row: int | None = None):
+        """Rebuild the DataTable from self.rows (keys = row index)."""
+        t = self.query_one(DataTable)
+        # Clear all rows but keep columns
+        t.clear(columns=False)
+        for i, row in enumerate(self.rows):
+            t.add_row(*row, key=str(i))
+        if focus_row is not None and 0 <= focus_row < len(self.rows):
+            t.move_cursor(row=focus_row, column=0)
 
 # ===============
 # %% App Actions
@@ -162,6 +174,24 @@ class Bookmanager(App):
         
         self.push_screen(Search(self.rows, self.headers), done)
         
+    def action_insert_above(self):
+        t = self.query_one(DataTable)
+        r, _ = t.cursor_coordinate
+        if r < 0:
+            return
+        self.rows.insert(r, [""] * len(self.headers))
+        self._save()
+        self._rebuild_table(focus_row=r)
+    
+    def action_insert_below(self):
+        t = self.query_one(DataTable)
+        r, _ = t.cursor_coordinate
+        if r < 0:
+            return
+        self.rows.insert(r + 1, [""] * len(self.headers))
+        self._save()
+        self._rebuild_table(focus_row=r + 1)
+    
     def action_empty_cell(self):
         t = self.query_one(DataTable)
         r, c = t.cursor_coordinate
