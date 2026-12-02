@@ -20,7 +20,7 @@
 | Package | Purpose |
 |---------|---------|
 | `textual` | TUI framework |
-
+| `prompt_toolkit` | Better Kanji support while editing cells |
 > Standard library only: `csv`, `pathlib`
 
 ## Sample CSV
