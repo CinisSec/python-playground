@@ -28,6 +28,8 @@ class Edit(ModalScreen):
         self.dismiss(e.value)
 
     def on_mount(self):
+        self._clipboard: str = ""
+        self._clipboard_has_data: bool = False
         self.query_one("#i").focus()
         
     def key_escape(self):
@@ -102,7 +104,9 @@ class Bookmanager(App):
     BINDINGS = [
         ("ctrl+q","quit","Quit"),
         ("e", "edit", "Edit"),
-        ("d","empty_cell","Empty Cell"),
+        ("D","empty_cell","Empty Cell"),
+        ("c","copy_cell","Copy Cell"),
+        ("v","paste_cell","Paste Cell"),
         ("/","search","Search"),
         ("f", "set_status('🌕')", "🌕 Finished"),
         ("a", "set_status('💀')", "💀 Abandoned"),
@@ -213,6 +217,28 @@ class Bookmanager(App):
         self.rows[r][col] = emoji
         t.update_cell_at((r, col), emoji)
         self._save()
+    
+    def action_copy_cell(self):
+        t = self.query_one(DataTable)
+        r, c = t.cursor_coordinate
+        if r < 0 or c < 0:
+            return
+        self._clipboard = self.rows[r][c]
+        self._clipboard_has_data = True
+        self.notify(f"Copied: {self._clipboard!r}")
+        
+    def action_paste_cell(self):
+        t = self.query_one(DataTable)
+        r, c = t.cursor_coordinate
+        if r < 0 or c < 0:
+            return
+        if not self._clipboard_has_data:
+            self.notify("Clipboard is empty", severity="warning")
+            return
+        self.rows[r][c] = self._clipboard
+        t.update_cell_at((r, c), self._clipboard)
+        self._save()
+        self.notify(f"Pasted: {self._clipboard!r}")
 
     def action_quit(self):
         self.exit()
