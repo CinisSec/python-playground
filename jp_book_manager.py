@@ -126,6 +126,7 @@ class Bookmanager(App):
 
     # Imports data from CSV
     def on_mount(self):
+        self._clipboard_has_data = False
         with open(CSV, encoding="utf-8") as f:
             r = csv.reader(f, delimiter=";")
             self.headers = next(r)
