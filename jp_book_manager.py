@@ -230,7 +230,6 @@ class Bookmanager(App):
             return
         self._clipboard = self.rows[r][c]
         self._clipboard_has_data = True
-        self.notify(f"Copied: {self._clipboard!r}")
         
     def action_paste_cell(self):
         t = self.query_one(DataTable)
@@ -238,12 +237,10 @@ class Bookmanager(App):
         if r < 0 or c < 0:
             return
         if not self._clipboard_has_data:
-            self.notify("Clipboard is empty", severity="warning")
             return
         self.rows[r][c] = self._clipboard
         t.update_cell_at((r, c), self._clipboard)
         self._save()
-        self.notify(f"Pasted: {self._clipboard!r}")
 
     def action_quit(self):
         self.exit()
