@@ -155,6 +155,18 @@ class Bookmanager(App):
             t.move_cursor(row=focus_row, column=0)
 
 # ===============
+# %% Helpers
+# ===============
+    def _insert_row(self, offset: int):
+        t = self.query_one(DataTable)
+        r, _ = t.cursor_coordinate
+        if r < 0:
+            return
+        self.rows.insert(r + offset, [""] * len(self.headers))
+        self._save()
+        self._rebuild_table(focus_row=r + offset)
+
+# ===============
 # %% App Actions
 # ===============
     async def action_edit(self):
@@ -187,22 +199,10 @@ class Bookmanager(App):
         self.push_screen(Search(self.rows, self.headers), done)
         
     def action_insert_above(self):
-        t = self.query_one(DataTable)
-        r, _ = t.cursor_coordinate
-        if r < 0:
-            return
-        self.rows.insert(r, [""] * len(self.headers))
-        self._save()
-        self._rebuild_table(focus_row=r)
+        self._insert_row(0)
     
     def action_insert_below(self):
-        t = self.query_one(DataTable)
-        r, _ = t.cursor_coordinate
-        if r < 0:
-            return
-        self.rows.insert(r + 1, [""] * len(self.headers))
-        self._save()
-        self._rebuild_table(focus_row=r + 1)
+        self._insert_row(1)
     
     def action_empty_cell(self):
         t = self.query_one(DataTable)
