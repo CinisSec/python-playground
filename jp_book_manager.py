@@ -124,7 +124,7 @@ class Bookmanager(App):
         yield DataTable()
         yield Footer()
 
-    # Imports data from CSV
+    # Imports data and sets clipboard
     def on_mount(self):
         self._clipboard_has_data = False
         with open(CSV, encoding="utf-8") as f:
@@ -165,15 +165,27 @@ class Bookmanager(App):
         self.rows.insert(r + offset, [""] * len(self.headers))
         self._save()
         self._rebuild_table(focus_row=r + offset)
+        
+    def _cursor(self) -> tuple[int,int] | None:
+        t = self.query_one(DataTable)
+        r, c = t.cursor_coordinate
+        if r < 0 or c < 0:
+            return None
+        return r, c
+        
+    def _set_cell(self, r: int, c: int, value: str) -> None:
+        self.rows[r][c] = value
+        self.query_one(DataTable).update_cell_at((r, c), value)
+        self._save()
 
 # ===============
 # %% App Actions
 # ===============
     async def action_edit(self):
-        t = self.query_one(DataTable)
-        r, c = t.cursor_coordinate
-        if r < 0 or c < 0:
+        pos = self._cursor()
+        if not pos:
             return
+        r, c = pos
         current_value = self.rows[r][c]
 
         with self.suspend():
@@ -183,9 +195,7 @@ class Bookmanager(App):
             except (EOFError, KeyboardInterrupt):
                 return
                         
-        self.rows[r][c] = new_value
-        t.update_cell_at((r, c), new_value)
-        self._save()
+        self._set_cell(r, c, new_value)
         
     def action_search(self):
         t = self.query_one(DataTable)
@@ -205,42 +215,32 @@ class Bookmanager(App):
         self._insert_row(1)
     
     def action_empty_cell(self):
-        t = self.query_one(DataTable)
-        r, c = t.cursor_coordinate
-        if r < 0 or c < 0:
+        pos = self._cursor()
+        if not pos:
             return
-        self.rows[r][c] = ""
-        t.update_cell_at((r, c), "")
-        self._save()
+        self._set_cell(*pos, "")
     
     def action_set_status(self, emoji: str):
-        t = self.query_one(DataTable)
-        r, _ = t.cursor_coordinate
-        if r < 0:
+        pos = self._cursor()
+        if not pos:
             return
+        r, _ = pos
         col = self.headers.index("Status")
-        self.rows[r][col] = emoji
-        t.update_cell_at((r, col), emoji)
-        self._save()
+        self._set_cell(r, col, emoji)
     
     def action_copy_cell(self):
-        t = self.query_one(DataTable)
-        r, c = t.cursor_coordinate
-        if r < 0 or c < 0:
+        pos = self._cursor()
+        if not pos:
             return
+        r, c = pos
         self._clipboard = self.rows[r][c]
         self._clipboard_has_data = True
         
     def action_paste_cell(self):
-        t = self.query_one(DataTable)
-        r, c = t.cursor_coordinate
-        if r < 0 or c < 0:
+        pos = self._cursor()
+        if not pos or not self._clipboard_has_data:
             return
-        if not self._clipboard_has_data:
-            return
-        self.rows[r][c] = self._clipboard
-        t.update_cell_at((r, c), self._clipboard)
-        self._save()
+        self._set_cell(*pos, self._clipboard)
 
     def action_quit(self):
         self.exit()
