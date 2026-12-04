@@ -23,6 +23,13 @@
 | `prompt_toolkit` | Better Kanji support while editing cells |
 > Standard library only: `csv`, `pathlib`
 
+### not-jira.py
+
+| Package | Purpose |
+|---------|---------|
+| textual | TUI framework |
+| sqlite3 | Sqlite database |
+
 ## Sample CSV
 
 ```
